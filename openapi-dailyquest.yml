@@ -1,0 +1,470 @@
+openapi: '3.0.3'
+info:
+  title: Daily Quest API
+  description: API do sistema de tarefas gamificadas Daily Quest.
+  version: '1.0'
+servers:
+  - url: http://localhost:8080/
+
+components:
+  schemas:
+
+    Nivel:
+      type: string
+      enum: [INICIANTE, INTERMEDIARIO, AVANCADO]
+      example: INICIANTE
+
+    TipoContexto:
+      type: string
+      enum: [INDIVIDUAL, COLETIVO]
+      example: COLETIVO
+
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: João Silva
+        experiencia:
+          $ref: '#/components/schemas/Nivel'
+        consecutivaRealizadas:
+          type: integer
+          example: 3
+        consecutivasFalhas:
+          type: integer
+          example: 0
+
+    UsuarioRequest:
+      type: object
+      required:
+        - nome
+        - email
+      properties:
+        nome:
+          type: string
+          example: João Silva
+        email:
+          type: string
+          example: joao@email.com
+        nivel:
+          $ref: '#/components/schemas/Nivel'
+
+    Contexto:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nome:
+          type: string
+          example: Turma ADS 2026/1
+        descricao:
+          type: string
+          example: Contexto da turma de ADS
+        tipo:
+          $ref: '#/components/schemas/TipoContexto'
+
+    ContextoRequest:
+      type: object
+      required:
+        - nome
+        - descricao
+        - tipo
+      properties:
+        nome:
+          type: string
+          example: Turma ADS 2026/1
+        descricao:
+          type: string
+          example: Contexto da turma de ADS
+        tipo:
+          $ref: '#/components/schemas/TipoContexto'
+
+    Tarefa:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        descricao:
+          type: string
+          example: Implementar endpoint REST
+        pontos:
+          type: integer
+          example: 25
+        exclusiva:
+          type: boolean
+          example: false
+        nivel:
+          $ref: '#/components/schemas/Nivel'
+        contextoId:
+          type: integer
+          example: 1
+        contextoNome:
+          type: string
+          example: Turma ADS 2026/1
+
+    TarefaRequest:
+      type: object
+      required:
+        - descricao
+        - nivel
+        - exclusiva
+        - contextoId
+      properties:
+        descricao:
+          type: string
+          example: Implementar endpoint REST
+        nivel:
+          $ref: '#/components/schemas/Nivel'
+        exclusiva:
+          type: boolean
+          example: false
+        contextoId:
+          type: integer
+          example: 1
+
+    TarefaEntregaRequest:
+      type: object
+      required:
+        - realizada
+      properties:
+        realizada:
+          type: boolean
+          example: true
+
+    TarefaExecucao:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        usuario:
+          $ref: '#/components/schemas/Usuario'
+        tarefa:
+          $ref: '#/components/schemas/Tarefa'
+        realizada:
+          type: boolean
+          example: true
+        dataHora:
+          type: string
+          format: date-time
+          example: '2026-04-02T10:30:00'
+
+    Pontuacao:
+      type: object
+      properties:
+        contextoId:
+          type: integer
+          example: 1
+        contextoNome:
+          type: string
+          example: Turma ADS 2026/1
+        pontuacao:
+          type: integer
+          example: 75
+
+    ClassificacaoItem:
+      type: object
+      properties:
+        posicao:
+          type: integer
+          example: 1
+        usuarioId:
+          type: integer
+          example: 1
+        nomeUsuario:
+          type: string
+          example: João Silva
+        pontuacao:
+          type: integer
+          example: 150
+
+    Erro:
+      type: object
+      properties:
+        status:
+          type: integer
+          example: 404
+        erro:
+          type: string
+          example: Usuário não encontrado.
+
+paths:
+
+  /usuarios:
+    post:
+      summary: Criar usuário
+      description: Cria um novo usuário. Se não informar o nível, começa como INICIANTE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+      responses:
+        '201':
+          description: Usuário criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /usuarios/{id}:
+    get:
+      summary: Buscar usuário
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dados do usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+        '404':
+          description: Usuário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /usuarios/{id}/pontuacao:
+    get:
+      summary: Ver pontuação do usuário
+      description: Retorna a pontuação do usuário em cada contexto. Pode filtrar por contextoId.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: contextoId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista de pontuações
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Pontuacao'
+        '404':
+          description: Usuário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /usuarios/{id}/tarefas:
+    get:
+      summary: Listar tarefas do usuário
+      description: >
+        Retorna as tarefas disponíveis para o usuário no contexto informado.
+        Só aparecem tarefas do nível do usuário ou abaixo, e tarefas exclusivas
+        já concluídas são ocultadas.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: contextoId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista de tarefas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tarefa'
+        '400':
+          description: contextoId não informado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Usuário não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /usuarios/{id}/tarefas/{tarefaId}/execucoes:
+    post:
+      summary: Entregar tarefa
+      description: >
+        Registra se o usuário realizou ou não a tarefa. Se realizada for true,
+        o usuário ganha pontos e incrementa o contador de sequência. Com 5
+        realizações seguidas ele sobe de nível. Se realizada for false, o
+        contador de falhas aumenta e com 3 falhas seguidas ele desce de nível.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tarefaId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TarefaEntregaRequest'
+      responses:
+        '201':
+          description: Entrega registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TarefaExecucao'
+        '400':
+          description: Tarefa exclusiva já foi concluída pelo usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Usuário ou tarefa não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /contextos:
+    post:
+      summary: Criar contexto
+      description: Cria um contexto. INDIVIDUAL é pessoal, COLETIVO tem ranking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContextoRequest'
+      responses:
+        '201':
+          description: Contexto criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contexto'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /contextos/{id}:
+    get:
+      summary: Buscar contexto
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dados do contexto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contexto'
+        '404':
+          description: Contexto não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /contextos/{id}/classificacao:
+    get:
+      summary: Ver ranking do contexto
+      description: Retorna os usuários ordenados por pontuação. Só funciona em contextos COLETIVOS.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ranking dos usuários
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ClassificacaoItem'
+        '400':
+          description: Contexto é INDIVIDUAL, não tem ranking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Contexto não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+
+  /tarefas:
+    post:
+      summary: Criar tarefa
+      description: >
+        Cria uma tarefa em um contexto. Os pontos são definidos pelo nível:
+        INICIANTE=10, INTERMEDIARIO=25, AVANCADO=50.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TarefaRequest'
+      responses:
+        '201':
+          description: Tarefa criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tarefa'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '404':
+          description: Contexto não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
