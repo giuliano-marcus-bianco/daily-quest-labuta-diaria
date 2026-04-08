@@ -24,4 +24,7 @@ public class TarefaExecucao {
     private boolean realizada;
 
     private LocalDateTime dataHora;
+
+    @Column(name = "avaliacao")
+    private Integer avaliacao;
 }

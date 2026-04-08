@@ -1,5 +1,6 @@
 package ads.pbe.dailyquest.service;
 
+import ads.pbe.dailyquest.dto.TarefaAvaliacaoResponse;
 import ads.pbe.dailyquest.dto.EntregaRequest;
 import ads.pbe.dailyquest.model.Nivel;
 import ads.pbe.dailyquest.model.Tarefa;
@@ -10,8 +11,12 @@ import ads.pbe.dailyquest.repository.TarefaRepository;
 import ads.pbe.dailyquest.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.NoSuchElementException;
 
 @Service
@@ -42,6 +47,11 @@ public class TarefaExecucaoService {
         execucao.setTarefa(tarefa);
         execucao.setRealizada(request.isRealizada());
         execucao.setDataHora(LocalDateTime.now());
+
+        if (request.isRealizada() && request.getAvaliacao() != null) {
+            execucao.setAvaliacao(request.getAvaliacao());
+        }
+
         tarefaExecucaoRepository.save(execucao);
 
         if (request.isRealizada()) {
@@ -77,5 +87,28 @@ public class TarefaExecucaoService {
 
         usuarioRepository.save(usuario);
         return execucao;
+    }
+
+    public List<TarefaAvaliacaoResponse> listarMelhoresAvalidas(int limite) {
+        if (limite <= 0) {
+            throw new IllegalArgumentException("Limite deve ser maior que zero");
+        }
+
+        List<TarefaExecucao> execucoes = tarefaExecucaoRepository.findTopTarefasAvaliadas(PageRequest.of(0, limite));
+
+        List<TarefaAvaliacaoResponse> listaDeRespostas = new ArrayList<>();
+
+        for (TarefaExecucao execucao: execucoes) {
+            TarefaAvaliacaoResponse dto = new TarefaAvaliacaoResponse();
+
+            dto.setIdentificacaoTarefa(execucao.getTarefa().getId());
+            dto.setNomeTarefa(execucao.getTarefa().getDescricao());
+            dto.setNomeUsuario(execucao.getUsuario().getNome());
+            dto.setAvaliacao(execucao.getAvaliacao());
+
+            listaDeRespostas.add(dto);
+        }
+
+        return listaDeRespostas;
     }
 }
