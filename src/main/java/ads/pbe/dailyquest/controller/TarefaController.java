@@ -1,6 +1,7 @@
 package ads.pbe.dailyquest.controller;
 
 import ads.pbe.dailyquest.dto.EntregaRequest;
+import ads.pbe.dailyquest.dto.TarefaAvaliacaoResponse;
 import ads.pbe.dailyquest.dto.TarefaRequest;
 import ads.pbe.dailyquest.dto.TarefaResponse;
 import ads.pbe.dailyquest.model.Tarefa;
@@ -60,4 +61,11 @@ public class TarefaController {
         dto.setContextoNome(tarefa.getContexto().getNome());
         return dto;
     }
+
+    @GetMapping("/tarefas/melhores-avaliadas")
+    public ResponseEntity<List<TarefaAvaliacaoResponse>> listarTarefasBemAvaliadas(
+        @RequestParam(name = "n", defaultValue = "10") int n) {
+        List<TarefaAvaliacaoResponse> response = tarefaExecucaoService.listarMelhoresAvalidas(n);
+        return ResponseEntity.ok(response);
+    };
 }
